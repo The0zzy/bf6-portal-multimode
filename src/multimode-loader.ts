@@ -83,6 +83,8 @@ async function startVoteRound(): Promise<void> {
         return;
     }
 
+    disableAllMapGameplayObjects();
+
     voteOpen = true;
     mod.EnableAllPlayerDeploy(true);
     mod.DeployAllPlayers();
@@ -294,12 +296,64 @@ function detectSupportedModes(): number[] {
     const supported: number[] = [];
 
     for (const modeId of modeIds) {
-        if (mod.IsValid(mod.GetSpatialObject(modeId))) {
+        if (hasModeMarker(modeId)) {
             supported.push(modeId);
         }
     }
 
     return supported;
+}
+
+function hasModeMarker(modeId: number): boolean {
+    const areaTrigger = mod.GetAreaTrigger(modeId);
+    if (mod.IsValid(areaTrigger)) {
+        return true;
+    }
+
+    // Backward compatibility: legacy setups used SpawnPoint/SpatialObject markers.
+    return mod.IsValid(mod.GetSpatialObject(modeId));
+}
+
+function disableAllMapGameplayObjects(): void {
+    mod.SetAllObjectivesUIEnabled(false);
+
+    const allSectors = mod.GetAllSectors();
+    for (let i = 0; i < mod.CountOf(allSectors); i++) {
+        const sector = mod.ValueInArray(allSectors, i) as mod.Sector;
+        mod.EnableGameModeObjective(sector, false);
+    }
+
+    const allHqs = mod.GetAllHQs();
+    for (let i = 0; i < mod.CountOf(allHqs); i++) {
+        const hq = mod.ValueInArray(allHqs, i) as mod.HQ;
+        mod.EnableHQ(hq, false);
+        mod.EnableGameModeObjective(hq, false);
+    }
+
+    const allCapturePoints = mod.GetAllCapturePoints();
+    for (let i = 0; i < mod.CountOf(allCapturePoints); i++) {
+        const capturePoint = mod.ValueInArray(allCapturePoints, i) as mod.CapturePoint;
+        mod.EnableGameModeObjective(capturePoint, false);
+        mod.EnableCapturePointDeploying(capturePoint, false);
+    }
+
+    const allMcoms = mod.GetAllMCOMs();
+    for (let i = 0; i < mod.CountOf(allMcoms); i++) {
+        const mcom = mod.ValueInArray(allMcoms, i) as mod.MCOM;
+        mod.EnableGameModeObjective(mcom, false);
+    }
+
+    const allVehicleSpawners = mod.GetAllVehicleSpawners();
+    for (let i = 0; i < mod.CountOf(allVehicleSpawners); i++) {
+        const vehicleSpawner = mod.ValueInArray(allVehicleSpawners, i) as mod.VehicleSpawner;
+        mod.SetVehicleSpawnerAutoSpawn(vehicleSpawner, false);
+    }
+
+    const allEmplacementSpawners = mod.GetAllEmplacementSpawners();
+    for (let i = 0; i < mod.CountOf(allEmplacementSpawners); i++) {
+        const emplacementSpawner = mod.ValueInArray(allEmplacementSpawners, i) as mod.EmplacementSpawner;
+        mod.SetEmplacementSpawnerAutoSpawn(emplacementSpawner, false);
+    }
 }
 
 function teardown(): void {

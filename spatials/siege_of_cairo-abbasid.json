@@ -586,9 +586,37 @@
             "id": "Camera3D/DeployCam"
         },
         {
+            "name": "PayloadModeMarkerArea",
+            "type": "PolygonVolume",
+            "id": "GAME_MODES/Payload/ModeMarkerArea",
+            "height": 4,
+            "points": [
+                {
+                    "x": -81.9583,
+                    "y": 64.5,
+                    "z": -31.8798
+                },
+                {
+                    "x": -81.9583,
+                    "y": 64.5,
+                    "z": -28.8798
+                },
+                {
+                    "x": -78.9583,
+                    "y": 64.5,
+                    "z": -28.8798
+                },
+                {
+                    "x": -78.9583,
+                    "y": 64.5,
+                    "z": -31.8798
+                }
+            ]
+        },
+        {
             "name": "PayloadModeMarker",
             "ObjId": 10001,
-            "type": "SpawnPoint",
+            "type": "AreaTrigger",
             "right": {
                 "x": 1,
                 "y": 0,
@@ -609,12 +637,44 @@
                 "y": 64.5,
                 "z": -30.3798
             },
-            "id": "GAME_MODES/Payload/ModeMarker"
+            "id": "GAME_MODES/Payload/ModeMarker",
+            "Area": "GAME_MODES/Payload/ModeMarkerArea",
+            "linked": [
+                "Area"
+            ]
+        },
+        {
+            "name": "FrontlinesModeMarkerArea",
+            "type": "PolygonVolume",
+            "id": "GAME_MODES/Frontlines/ModeMarkerArea",
+            "height": 4,
+            "points": [
+                {
+                    "x": -77.9583,
+                    "y": 64.5,
+                    "z": -31.8798
+                },
+                {
+                    "x": -77.9583,
+                    "y": 64.5,
+                    "z": -28.8798
+                },
+                {
+                    "x": -74.9583,
+                    "y": 64.5,
+                    "z": -28.8798
+                },
+                {
+                    "x": -74.9583,
+                    "y": 64.5,
+                    "z": -31.8798
+                }
+            ]
         },
         {
             "name": "FrontlinesModeMarker",
             "ObjId": 10002,
-            "type": "SpawnPoint",
+            "type": "AreaTrigger",
             "right": {
                 "x": 1,
                 "y": 0,
@@ -635,7 +695,11 @@
                 "y": 64.5,
                 "z": -30.3798
             },
-            "id": "GAME_MODES/Frontlines/ModeMarker"
+            "id": "GAME_MODES/Frontlines/ModeMarker",
+            "Area": "GAME_MODES/Frontlines/ModeMarkerArea",
+            "linked": [
+                "Area"
+            ]
         },
         {
             "name": "DeployCam",
