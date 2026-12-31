@@ -5,23 +5,11 @@ import { UIText } from 'bf6-portal-utils/ui/components/text';
 import { UITextButton } from 'bf6-portal-utils/ui/components/text-button';
 
 export type ModeId = number;
+export type ModeName = string | mod.Message;
 export type ModeInitializer = () => Promise<void> | void;
 
-export const ModeIds = {
-    Payload: 1,
-    TDM: 2,
-    Conquest: 3,
-    Domination: 4,
-    VIPDeathmatch: 5,
-    LoadoutDeathmatch: 6,
-    TeamGunMaster: 7,
-    Chainlink: 8,
-    Frontlines: 9,
-    Rush: 10,
-    Breakthrough: 11,
-} as const;
-
 type RegisteredMode = {
+    name: ModeName;
     initializer: ModeInitializer;
 };
 
@@ -35,15 +23,18 @@ const VOTE_DURATION_SECONDS = 12;
 const registeredModes = new Map<ModeId, RegisteredMode>();
 const playerVotes = new Map<number, ModeId>();
 const votePanels = new Map<number, PlayerVotePanel>();
-const subscriptions: Array<() => void> = [];
+const unsubscribers: Array<() => void> = [];
 
-let hasBeenInitialized = false;
-let currentVoteToken = 0;
+let initialized = false;
+let voteToken = 0;
 let voteOpen = false;
 let activeSupportedModes: ModeId[] = [];
 
-export function registerGameMode(modeId: ModeId, initializer: ModeInitializer): void {
-    registeredModes.set(modeId, { initializer });
+export function registerGameMode(modeId: ModeId, modeName: ModeName, initializer: ModeInitializer): void {
+    registeredModes.set(modeId, {
+        name: modeName,
+        initializer,
+    });
 }
 
 export function unregisterGameMode(modeId: ModeId): void {
@@ -51,19 +42,19 @@ export function unregisterGameMode(modeId: ModeId): void {
 }
 
 export function initializeMultiModeLoader(): void {
-    if (hasBeenInitialized) {
+    if (initialized) {
         return;
     }
 
-    hasBeenInitialized = true;
+    initialized = true;
 
-    subscriptions.push(
+    unsubscribers.push(
         Events.OnGameModeStarted.subscribe(() => {
-            void startRoundVote();
+            void startVoteRound();
         })
     );
 
-    subscriptions.push(
+    unsubscribers.push(
         Events.OnPlayerJoinGame.subscribe((player: mod.Player) => {
             if (!voteOpen || !mod.IsPlayerValid(player)) {
                 return;
@@ -74,7 +65,7 @@ export function initializeMultiModeLoader(): void {
         })
     );
 
-    subscriptions.push(
+    unsubscribers.push(
         Events.OnPlayerLeaveGame.subscribe((playerId: number) => {
             playerVotes.delete(playerId);
 
@@ -90,18 +81,18 @@ export function initializeMultiModeLoader(): void {
 }
 
 export function disposeMultiModeLoader(): void {
-    teardownLoaderRuntime();
+    teardown();
 }
 
-async function startRoundVote(): Promise<void> {
-    const voteToken = ++currentVoteToken;
+async function startVoteRound(): Promise<void> {
+    const roundToken = ++voteToken;
 
-    closeAllVotePanels();
+    closeVotePanels();
     playerVotes.clear();
-    activeSupportedModes = detectSupportedModesBySpatialObjectId();
+    activeSupportedModes = detectSupportedModes();
 
     if (activeSupportedModes.length === 0) {
-        broadcastMessage(mod.Message(mod.stringkeys.multimode.notifications.noSupportedModes));
+        broadcast(mod.Message(mod.stringkeys.multimode.notifications.noSupportedModes));
         voteOpen = false;
         return;
     }
@@ -110,48 +101,45 @@ async function startRoundVote(): Promise<void> {
     mod.EnableAllPlayerDeploy(true);
     mod.DeployAllPlayers();
 
-    const players = getValidPlayers();
-    for (const player of players) {
+    for (const player of validPlayers()) {
         showVotePanel(player);
     }
 
-    broadcastMessage(mod.Message(mod.stringkeys.multimode.notifications.voteStarted, VOTE_DURATION_SECONDS));
+    broadcast(mod.Message(mod.stringkeys.multimode.notifications.voteStarted, VOTE_DURATION_SECONDS));
 
     await mod.Wait(VOTE_DURATION_SECONDS);
 
-    if (voteToken !== currentVoteToken || !voteOpen) {
+    if (roundToken !== voteToken || !voteOpen) {
         return;
     }
 
     voteOpen = false;
-    const selectedMode = selectWinningMode(activeSupportedModes);
-    const selectedModeEntry = registeredModes.get(selectedMode);
+    const winnerId = selectWinningMode(activeSupportedModes);
+    const winner = registeredModes.get(winnerId);
 
-    if (!selectedModeEntry) {
-        broadcastMessage(mod.Message(mod.stringkeys.multimode.notifications.modeNotRegistered, selectedMode));
+    if (!winner) {
+        broadcast(mod.Message(mod.stringkeys.multimode.notifications.modeNotRegistered, winnerId));
         return;
     }
 
-    broadcastMessage(mod.Message(mod.stringkeys.multimode.notifications.modeSelectedId, selectedMode));
-    broadcastMessage(mod.Message(mod.stringkeys.multimode.notifications.modeSelectedName));
-    broadcastMessage(modeLabel(selectedMode));
+    broadcast(mod.Message(mod.stringkeys.multimode.notifications.modeSelected));
+    broadcast(modeMessage(winnerId));
 
-    teardownLoaderRuntime();
-    void selectedModeEntry.initializer();
+    teardown();
+    void winner.initializer();
 }
 
 function showVotePanel(player: mod.Player): void {
     const playerId = mod.GetObjId(player);
-    const existingPanel = votePanels.get(playerId);
-    if (existingPanel) {
-        existingPanel.container.delete();
+    const existing = votePanels.get(playerId);
+    if (existing) {
+        existing.container.delete();
         votePanels.delete(playerId);
     }
 
+    const panelWidth = 440;
     const buttonHeight = 42;
     const buttonSpacing = 10;
-    const panelWidth = 440;
-    const panelHeight = 118 + activeSupportedModes.length * (buttonHeight + buttonSpacing);
 
     const container = new UIContainer({
         receiver: player,
@@ -160,7 +148,7 @@ function showVotePanel(player: mod.Player): void {
         anchor: UI.Anchor.Center,
         size: {
             width: panelWidth,
-            height: panelHeight,
+            height: 118 + activeSupportedModes.length * (buttonHeight + buttonSpacing),
         },
         position: {
             x: 0,
@@ -206,45 +194,42 @@ function showVotePanel(player: mod.Player): void {
             baseColor: UI.COLORS.BLACK,
             pressedColor: UI.COLORS.BF_BLUE_DARK,
             textColor: UI.COLORS.WHITE,
-            label: modeLabel(modeId),
+            label: modeMessage(modeId),
             textSize: 24,
             onClickUp: (clickedPlayer: mod.Player) => {
-                handleVote(clickedPlayer, modeId);
+                onVote(clickedPlayer, modeId);
             },
         });
 
         buttons.set(modeId, button);
     });
 
-    votePanels.set(playerId, {
-        container,
-        buttons,
-    });
-
-    refreshVoteHighlights(playerId);
+    votePanels.set(playerId, { container, buttons });
+    refreshVoteHighlight(playerId);
 }
 
-function handleVote(player: mod.Player, modeId: ModeId): void {
+function onVote(player: mod.Player, modeId: ModeId): void {
     if (!voteOpen || !mod.IsPlayerValid(player)) {
         return;
     }
 
     const playerId = mod.GetObjId(player);
     playerVotes.set(playerId, modeId);
-    refreshVoteHighlights(playerId);
+    refreshVoteHighlight(playerId);
 
-    mod.DisplayHighlightedWorldLogMessage(mod.Message(mod.stringkeys.multimode.notifications.voteRegistered, modeId), player);
+    mod.DisplayHighlightedWorldLogMessage(mod.Message(mod.stringkeys.multimode.notifications.voteRegistered), player);
+    mod.DisplayHighlightedWorldLogMessage(modeMessage(modeId), player);
 }
 
-function refreshVoteHighlights(playerId: number): void {
-    const votePanel = votePanels.get(playerId);
-    if (!votePanel) {
+function refreshVoteHighlight(playerId: number): void {
+    const panel = votePanels.get(playerId);
+    if (!panel) {
         return;
     }
 
     const selectedMode = playerVotes.get(playerId);
 
-    votePanel.buttons.forEach((button: UITextButton, modeId: ModeId) => {
+    panel.buttons.forEach((button: UITextButton, modeId: ModeId) => {
         if (modeId === selectedMode) {
             button.baseColor = UI.COLORS.BF_BLUE_BRIGHT;
             button.bgColor = UI.COLORS.BF_BLUE_DARK;
@@ -256,7 +241,7 @@ function refreshVoteHighlights(playerId: number): void {
     });
 }
 
-function closeAllVotePanels(): void {
+function closeVotePanels(): void {
     votePanels.forEach((panel: PlayerVotePanel) => {
         panel.container.delete();
     });
@@ -265,136 +250,103 @@ function closeAllVotePanels(): void {
 }
 
 function selectWinningMode(modes: ModeId[]): ModeId {
-    const voteCounts = new Map<ModeId, number>();
+    const counts = new Map<ModeId, number>();
 
     modes.forEach((modeId: ModeId) => {
-        voteCounts.set(modeId, 0);
+        counts.set(modeId, 0);
     });
 
     playerVotes.forEach((modeId: ModeId) => {
-        const currentCount = voteCounts.get(modeId);
-        if (currentCount == null) {
+        counts.set(modeId, (counts.get(modeId) ?? 0) + 1);
+    });
+
+    let highest = 0;
+    const leaders: ModeId[] = [];
+
+    counts.forEach((count: number, modeId: ModeId) => {
+        if (count > highest) {
+            highest = count;
+            leaders.length = 0;
+            leaders.push(modeId);
             return;
         }
 
-        voteCounts.set(modeId, currentCount + 1);
-    });
-
-    let highestVoteCount = 0;
-    let topModes: ModeId[] = [];
-
-    voteCounts.forEach((count: number, modeId: ModeId) => {
-        if (count > highestVoteCount) {
-            highestVoteCount = count;
-            topModes = [modeId];
-            return;
-        }
-
-        if (count === highestVoteCount) {
-            topModes.push(modeId);
+        if (count === highest) {
+            leaders.push(modeId);
         }
     });
 
-    if (highestVoteCount === 0) {
-        const randomMode = randomFromModes(modes);
-        broadcastMessage(mod.Message(mod.stringkeys.multimode.notifications.randomSelection, randomMode));
+    if (highest === 0) {
+        const randomMode = randomModeId(modes);
+        broadcast(mod.Message(mod.stringkeys.multimode.notifications.randomSelection, randomMode));
         return randomMode;
     }
 
-    if (topModes.length === 1) {
-        return topModes[0];
+    if (leaders.length === 1) {
+        return leaders[0];
     }
 
-    const tieBreakMode = randomFromModes(topModes);
-    broadcastMessage(mod.Message(mod.stringkeys.multimode.notifications.tieBreakSelection, tieBreakMode));
+    const tieBreakMode = randomModeId(leaders);
+    broadcast(mod.Message(mod.stringkeys.multimode.notifications.tieBreakSelection, tieBreakMode));
     return tieBreakMode;
 }
 
-function randomFromModes(modes: ModeId[]): ModeId {
-    const randomIndex = Math.floor(Math.random() * modes.length);
-    return modes[randomIndex];
+function randomModeId(modes: ModeId[]): ModeId {
+    return modes[Math.floor(Math.random() * modes.length)];
 }
 
-function detectSupportedModesBySpatialObjectId(): ModeId[] {
-    const supportedModes: ModeId[] = [];
-    const registeredModeIds = Array.from(registeredModes.keys()).sort((a: number, b: number) => a - b);
+function detectSupportedModes(): ModeId[] {
+    const modeIds = Array.from(registeredModes.keys()).sort((a: number, b: number) => a - b);
+    const supported: ModeId[] = [];
 
-    registeredModeIds.forEach((modeId: ModeId) => {
-        const marker = mod.GetSpatialObject(modeId);
-        if (!mod.IsValid(marker)) {
-            return;
+    for (const modeId of modeIds) {
+        if (mod.IsValid(mod.GetSpatialObject(modeId))) {
+            supported.push(modeId);
         }
+    }
 
-        supportedModes.push(modeId);
-    });
-
-    return supportedModes;
+    return supported;
 }
 
-function teardownLoaderRuntime(): void {
+function teardown(): void {
     voteOpen = false;
-    currentVoteToken++;
-    closeAllVotePanels();
+    voteToken++;
+    closeVotePanels();
     playerVotes.clear();
     activeSupportedModes = [];
 
-    while (subscriptions.length > 0) {
-        const unsubscribe = subscriptions.pop();
-        unsubscribe?.();
+    while (unsubscribers.length > 0) {
+        unsubscribers.pop()?.();
     }
 
-    hasBeenInitialized = false;
+    initialized = false;
 }
 
-function getValidPlayers(): mod.Player[] {
+function validPlayers(): mod.Player[] {
     const players: mod.Player[] = [];
     const allPlayers = mod.AllPlayers();
-    const playerCount = mod.CountOf(allPlayers);
 
-    for (let i = 0; i < playerCount; i++) {
+    for (let i = 0; i < mod.CountOf(allPlayers); i++) {
         const player = mod.ValueInArray(allPlayers, i) as mod.Player;
-        if (!mod.IsPlayerValid(player)) {
-            continue;
+        if (mod.IsPlayerValid(player)) {
+            players.push(player);
         }
-
-        players.push(player);
     }
 
     return players;
 }
 
-function modeLabel(modeId: ModeId): mod.Message {
-    switch (modeId) {
-        case ModeIds.Payload:
-            return mod.Message(mod.stringkeys.multimode.modes.payload);
-        case ModeIds.TDM:
-            return mod.Message(mod.stringkeys.multimode.modes.tdm);
-        case ModeIds.Conquest:
-            return mod.Message(mod.stringkeys.multimode.modes.conquest);
-        case ModeIds.Domination:
-            return mod.Message(mod.stringkeys.multimode.modes.domination);
-        case ModeIds.VIPDeathmatch:
-            return mod.Message(mod.stringkeys.multimode.modes.vipDeathmatch);
-        case ModeIds.LoadoutDeathmatch:
-            return mod.Message(mod.stringkeys.multimode.modes.loadoutDeathmatch);
-        case ModeIds.TeamGunMaster:
-            return mod.Message(mod.stringkeys.multimode.modes.teamGunMaster);
-        case ModeIds.Chainlink:
-            return mod.Message(mod.stringkeys.multimode.modes.chainlink);
-        case ModeIds.Frontlines:
-            return mod.Message(mod.stringkeys.multimode.modes.frontlines);
-        case ModeIds.Rush:
-            return mod.Message(mod.stringkeys.multimode.modes.rush);
-        case ModeIds.Breakthrough:
-            return mod.Message(mod.stringkeys.multimode.modes.breakthrough);
-        default:
-            return mod.Message(mod.stringkeys.multimode.modes.modeId, modeId);
+function modeMessage(modeId: ModeId): mod.Message {
+    const mode = registeredModes.get(modeId);
+    if (!mode) {
+        return mod.Message(modeId);
     }
+
+    return typeof mode.name === 'string' ? mod.Message(mode.name) : mode.name;
 }
 
-function broadcastMessage(message: mod.Message): void {
-    const players = getValidPlayers();
-    for (const player of players) {
+function broadcast(message: mod.Message): void {
+    for (const player of validPlayers()) {
         mod.DisplayHighlightedWorldLogMessage(message, player);
     }
 }
