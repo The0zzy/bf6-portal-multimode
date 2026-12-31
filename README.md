@@ -21,7 +21,7 @@ npm install
 Exported from `src/index.ts`:
 
 - `initializeMultiModeLoader()` (called automatically in `src/index.ts`)
-- `registerGameMode(modeId: number, modeName: string | mod.Message, initializer: () => void | Promise<void>)`
+- `registerGameMode(modeId: number, modeName: mod.Message, initializer: () => void | Promise<void>)`
 - `unregisterGameMode(modeId: number)`
 - `disposeMultiModeLoader()`
 
@@ -37,7 +37,7 @@ This lets one map/spatial support multiple modes by placing multiple marker obje
 
 1. Keep each game mode in its own module (e.g. `src/Payload/Payload.ts`, `src/Frontlines/Frontlines.ts`).
 2. Export a single `init()` entrypoint per mode module.
-3. In `src/index.ts`, register each mode ID with its mode name (`stringkey` or `mod.Message`) and initializer.
+3. In `src/index.ts`, register each mode ID with its mode name as `mod.Message` and initializer.
 4. Place marker objects with matching IDs in the spatial files for maps where that mode should be available.
 
 ## Example registration (Payload + Frontlines)
@@ -49,11 +49,11 @@ import { registerGameMode } from './index.ts';
 // import { Payload } from './Payload/Payload.ts';
 // import { Frontlines } from './Frontlines/Frontlines.ts';
 
-registerGameMode(1, mod.stringkeys.modes.payload, () => {
+registerGameMode(1, mod.Message(mod.stringkeys.modes.payload), () => {
     // Payload.init();
 });
 
-registerGameMode(9, mod.stringkeys.modes.frontlines, () => {
+registerGameMode(9, mod.Message(mod.stringkeys.modes.frontlines), () => {
     // Frontlines.init();
 });
 ```
