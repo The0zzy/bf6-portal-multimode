@@ -1,4 +1,32 @@
 {
+    "multimode": {
+        "vote": {
+            "title": "Vote next game mode"
+        },
+        "notifications": {
+            "noSupportedModes": "No supported game mode marker was found in this spatial.",
+            "voteStarted": "Mode vote started ({}s).",
+            "voteRegistered": "You voted for {}.",
+            "modeSelected": "Selected mode: {}",
+            "modeNotRegistered": "{} is supported on this map, but no initializer is registered.",
+            "randomSelection": "No votes received. Randomly selected {}.",
+            "tieBreakSelection": "Vote tie. Random tie-break selected {}."
+        },
+        "modes": {
+            "payload": "Payload",
+            "tdm": "Team Deathmatch",
+            "conquest": "Conquest",
+            "domination": "Domination",
+            "vipDeathmatch": "VIP Deathmatch",
+            "loadoutDeathmatch": "Loadout Deathmatch",
+            "teamGunMaster": "Team Gun Master",
+            "chainlink": "Chainlink",
+            "frontlines": "Frontlines",
+            "rush": "Rush",
+            "breakthrough": "Breakthrough",
+            "unknown": "Unknown Mode"
+        }
+    },
     "template": {
         "debug": {
             "buttons": {

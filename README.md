@@ -1,13 +1,22 @@
-# Battlefield 6 Portal TypeScript Template
+# Battlefield 6 Portal Multi-Mode Loader
 
-A ready-to-use template for creating Battlefield 6 Portal experiences using TypeScript. This template provides a solid
-foundation with all the necessary tools, utilities, and example code to help you get started quickly.
+This repository provides a Battlefield 6 Portal multi-mode loader with a round-start vote flow. It detects supported
+game modes from spatial object IDs, deploys all players at round start, shows each player a voting UI, and selects a
+mode based on vote results (random fallback on no-vote/tie).
 
 ## What is This?
 
 This template is a starting point for building custom game modes, experiences, and modifications in Battlefield 6
 Portal. Instead of starting from scratch, you can clone this repository, run the init script to personalize it, and
 begin coding your ideas.
+
+## Multi-Mode Setup
+
+1. Define your mode marker objects in the map spatial with object IDs matching the `GameModeId` enum in
+   `src/multimode-loader.ts`.
+2. Register each implemented mode initializer via `registerGameMode(modeId, initializer)`.
+3. Keep only the marker IDs you want to enable per map/spatial; one map can expose multiple IDs and therefore multiple
+   votable modes.
 
 **What's Included:**
 
