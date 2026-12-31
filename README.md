@@ -40,28 +40,28 @@ This lets one map/spatial support multiple modes by placing multiple marker obje
 3. In `src/index.ts`, register each mode ID with its mode name as `mod.Message` and initializer.
 4. Place marker objects with matching IDs in the spatial files for maps where that mode should be available.
 
-## Example registration (Payload + Frontlines)
-
-This is the wiring pattern; **do not copy as implementation details for those modes**:
+## Current mode registration
 
 ```ts
 import { registerGameMode } from './index.ts';
-// import { Payload } from './Payload/Payload.ts';
-// import { Frontlines } from './Frontlines/Frontlines.ts';
+import { Payload } from './Payload/Payload.ts';
+import { Frontlines } from './Frontlines/Frontlines.ts';
 
 registerGameMode(10001, mod.Message(mod.stringkeys.multimode.modeNames.payload), () => {
-    // Payload.init();
+    Payload.init();
 });
 
 registerGameMode(10002, mod.Message(mod.stringkeys.multimode.modeNames.frontlines), () => {
-    // Frontlines.init();
+    Frontlines.init();
 });
 ```
 
-Included example setup:
+Included setup:
 - `10001` = Payload
 - `10002` = Frontlines
-- `spatials/siege_of_cairo-abbasid.json` contains the corresponding mode marker objects under mode parent paths.
+- `spatials/siege_of_cairo-abbasid.json` contains:
+  - marker objects `GAME_MODES/Payload/ModeMarker` and `GAME_MODES/Frontlines/ModeMarker`
+  - full Abbasid elements from both modes under `GAME_MODES/Payload/...` and `GAME_MODES/Frontlines/...`
 
 The loader then auto-selects between modes that are both:
 - registered in code, and

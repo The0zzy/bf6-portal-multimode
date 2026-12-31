@@ -17,12 +17,109 @@
             "tieBreakSelection": "Vote tie. Random tie-break selected mode ID {}."
         }
     },
-    "examples": {
-        "payload": {
-            "started": "Payload example initialized."
+    "frontlines": {
+        "time1MSG": "0{}:0{}",
+        "time2MSG": "0{}:{}",
+        "time3MSG": "{}:0{}",
+        "time4MSG": "{}:{}",
+        "a": "A",
+        "b": "B",
+        "c": "C",
+        "d": "D",
+        "e": "E",
+        "f": "F",
+        "g": "G",
+        "h": "H",
+        "i": "I",
+        "conquerSectorMSG": "Sector {} taken!",
+        "loseSectorMSG": "We've lost Sector {}!",
+        "conquerNextSectorMSG": "Conquer the next Sector!",
+        "defendNextSectorMSG": "Defend the next Sector!",
+        "lastStandMSG": "LAST STAND!",
+        "lastStandAttackMSG": "Destroy the enemy MCOMs!",
+        "lastStandDefendMSG": "Defend your MCOMs!",
+        "lockedCountdownMSG": "Locked {}s",
+        "AttackTimeLabel": "Attack time",
+        "OvertimeLabel": "Overtime",
+        "UnitsRemainingText": "{}",
+        "UnitsRemainingLabel": "Remaining reinforcements",
+        "youDestroyedMCOM": "Your Team destroyed an MCOM!",
+        "teamDestroyedMCOM": "We've lost an MCOM!",
+        "captures": "Captures",
+        "kills": "Kills",
+        "deaths": "Deaths",
+        "assists": "Assists",
+        "enemyTerritoryMSG": "ENEMY TERRITORY",
+        "spottedMSG": "You are spotted!",
+        "team1": "NATO",
+        "team2": "Pax Armata"
+    },
+    "outOfBounds": {
+        "title": "OUT OF BOUNDS",
+        "countdown": "Return to combat {}!"
+    },
+    "payload": {
+        "track": {
+            "size": "Track Size: {}"
         },
-        "frontlines": {
-            "started": "Frontlines example initialized."
+        "checkpoints": {
+            "count": "No of Checkpoints: {}",
+            "message": "CHECKPOINT REACHED",
+            "blankmessage": ""
+        },
+        "status": "TrackCurrent: {} | Track: {} | Checkpoints: {}",
+        "state": {
+            "idle": "---",
+            "contested": ">>||<<",
+            "advancing": ">>>",
+            "locked": "LOCKED",
+            "pushing_back": "<<<",
+            "message": "{}",
+            "speed": "Base Speed: {} | Speed Addition: {} | Overall Speed: {}",
+            "checkpoint_reached": "Checkpoint {}/{} reached!",
+            "percentage": "{}%",
+            "overtime": "OVERTIME"
+        },
+        "scoreboard": {
+            "team1": "ATTACKERS",
+            "team2": "DEFENDERS",
+            "kills": "Kills",
+            "assists": "Assists",
+            "deaths": "Deaths",
+            "objective": "Objective",
+            "revives": "Revives",
+            "message": "{} scored {} points for {}!"
+        },
+        "objective": {
+            "title": "PAYLOAD",
+            "position": "Payload Position: ({}, {}, {})",
+            "checkpoint_timer": "{}:{}{}",
+            "assigned_payload_vehicle": "Assigned payload vehicle!",
+            "moved_vehicle": "Moved payload vehicle!",
+            "healed_vehicle": "Healed payload vehicle!",
+            "not_assigned_payload_vehicle": "Not assigned payload vehicle!",
+            "vehicle_spawned": "Vehicle spawned!",
+            "exit_message": "GET OUT AND PUSH!",
+            "score_message": "+ {}"
+        },
+        "meta": {
+            "version": "0.0.10",
+            "name": "payload",
+            "build": "2026-04-13T11:48:50.622Z",
+            "meta_text": "{} v{} build: {}"
+        },
+        "credits": "TheOzzy | andy6170 | Payload V1.0",
+        "outofbounds": "OUT OF BOUNDS",
+        "counter": "{}",
+        "debug": {
+            "tickrate": "Ticks: {} | Tickrate: {}",
+            "breakpoint": "Breakpoint: {}",
+            "emptyMessage": "",
+            "true": "true",
+            "false": "false",
+            "wpIndex": "WP Index: {}, CP: {}, Distance: {}",
+            "wpPosition": "WP Position: ({}, {}, {})",
+            "enterTrigger": "Entered Trigger {}"
         }
     }
 }
