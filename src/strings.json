@@ -1,5 +1,9 @@
 {
     "multimode": {
+        "modeNames": {
+            "payload": "Payload",
+            "frontlines": "Frontlines"
+        },
         "vote": {
             "title": "Vote next game mode"
         },
@@ -11,6 +15,14 @@
             "modeNotRegistered": "Mode ID {} is supported on this map, but no initializer is registered.",
             "randomSelection": "No votes received. Randomly selected mode ID {}.",
             "tieBreakSelection": "Vote tie. Random tie-break selected mode ID {}."
+        }
+    },
+    "examples": {
+        "payload": {
+            "started": "Payload example initialized."
+        },
+        "frontlines": {
+            "started": "Frontlines example initialized."
         }
     }
 }

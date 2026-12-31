@@ -49,14 +49,19 @@ import { registerGameMode } from './index.ts';
 // import { Payload } from './Payload/Payload.ts';
 // import { Frontlines } from './Frontlines/Frontlines.ts';
 
-registerGameMode(1, mod.Message(mod.stringkeys.modes.payload), () => {
+registerGameMode(10001, mod.Message(mod.stringkeys.multimode.modeNames.payload), () => {
     // Payload.init();
 });
 
-registerGameMode(9, mod.Message(mod.stringkeys.modes.frontlines), () => {
+registerGameMode(10002, mod.Message(mod.stringkeys.multimode.modeNames.frontlines), () => {
     // Frontlines.init();
 });
 ```
+
+Included example setup:
+- `10001` = Payload
+- `10002` = Frontlines
+- `spatials/siege_of_cairo-abbasid.json` contains the corresponding mode marker objects under mode parent paths.
 
 The loader then auto-selects between modes that are both:
 - registered in code, and
