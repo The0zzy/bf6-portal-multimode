@@ -6,7 +6,7 @@
         "isolatedModules": true,
         "lib": ["ES2020"],
         "module": "ES2020",
-        "moduleResolution": "node",
+        "moduleResolution": "bundler",
         "noEmit": true,
         "noImplicitAny": true,
         "noImplicitReturns": true,
