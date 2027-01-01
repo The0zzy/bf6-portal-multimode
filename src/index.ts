@@ -1,6 +1,6 @@
-import { Frontlines } from './Frontlines/Frontlines.ts';
+import { Frontlines } from '@the0zzy/bf6-mode-frontlines';
 import { initializeMultiModeLoader, registerGameMode } from './multimode-loader.ts';
-import { Payload } from './Payload/Payload.ts';
+import { Payload } from '@the0zzy/bf6-mode-payload';
 export { registerGameMode, unregisterGameMode, disposeMultiModeLoader } from './multimode-loader.ts';
 
 registerGameMode(10001, mod.Message(mod.stringkeys.multimode.modeNames.payload), () => {
