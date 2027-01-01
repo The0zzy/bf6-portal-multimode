@@ -16,16 +16,6 @@ At round start it:
 npm install
 ```
 
-Mode packages are installed from GitHub Packages. `.npmrc` maps the `@the0zzy` scope to `https://npm.pkg.github.com`. Authenticate with a personal access token that has the `read:packages` scope in your user-level `~/.npmrc`:
-
-```ini
-//npm.pkg.github.com/:_authToken=<YOUR_TOKEN>
-```
-
-## Build
-
-`npm run build` bundles `src/index.ts` and all mode packages into `dist/bundle.ts` and `dist/bundle.strings.json`. Upload both to the Portal website manually.
-
 ## API
 
 Exported from `src/index.ts`:
@@ -43,29 +33,19 @@ Exported from `src/index.ts`:
 
 This lets one map/spatial support multiple modes by placing multiple marker objects with those IDs.
 
-## Mode packages
-
-| Mode       | Mode ID | Package                        |
-| ---------- | ------- | ------------------------------ |
-| Payload    | 10001   | `@the0zzy/bf6-mode-payload`    |
-| Frontlines | 10002   | `@the0zzy/bf6-mode-frontlines` |
-
-Packages contain TypeScript sources only (`index.ts`, `src/**`) plus their `strings.json` files, which the bundler merges automatically. Publishing is manual: bump `version` in the package's `package.json`, then run its `Publish package` workflow on `main`.
-
 ## Usage for game mode developers
 
-1. Put each mode in its own package. Its root `index.ts` exports a namespace or class with an `init()` function.
-2. Do not run side effects on import (no event subscriptions at module level). The loader calls `init()` after the vote, once its own resources are freed.
-3. Add the package to `devDependencies` and register it in `src/index.ts` with its mode ID and a `mod.Message` name from `strings.json`.
-4. Place **AreaTrigger** marker objects with the mode ID in the spatial files for every map that supports the mode.
-5. Keep `strings.json` keys unique across all packages and `src/strings.json`; the bundler fails on duplicate top-level keys.
+1. Keep each game mode in its own module (e.g. `src/Payload/Payload.ts`, `src/Frontlines/Frontlines.ts`).
+2. Export a single `init()` entrypoint per mode module.
+3. In `src/index.ts`, register each mode ID with its mode name as `mod.Message` and initializer.
+4. Place **AreaTrigger** marker objects with matching IDs in the spatial files for maps where that mode should be available.
 
 ## Current mode registration
 
 ```ts
-import { Frontlines } from '@the0zzy/bf6-mode-frontlines';
-import { Payload } from '@the0zzy/bf6-mode-payload';
-import { registerGameMode } from './multimode-loader.ts';
+import { registerGameMode } from './index.ts';
+import { Payload } from './Payload/Payload.ts';
+import { Frontlines } from './Frontlines/Frontlines.ts';
 
 registerGameMode(10001, mod.Message(mod.stringkeys.multimode.modeNames.payload), () => {
     Payload.init();
