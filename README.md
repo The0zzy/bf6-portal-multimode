@@ -50,7 +50,7 @@ This lets one map/spatial support multiple modes by placing multiple marker obje
 | Payload    | 10001   | `@the0zzy/bf6-mode-payload`    |
 | Frontlines | 10002   | `@the0zzy/bf6-mode-frontlines` |
 
-Packages contain TypeScript sources only (`index.ts`, `src/**`) plus their `strings.json` files, which the bundler merges automatically. Every push to `main` in a package repository publishes a new patch version.
+Packages contain TypeScript sources only (`index.ts`, `src/**`) plus their `strings.json` files, which the bundler merges automatically. Publishing is manual: bump `version` in the package's `package.json`, then run its `Publish package` workflow on `main`.
 
 ## Usage for game mode developers
 
