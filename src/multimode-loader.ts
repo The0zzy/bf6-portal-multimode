@@ -5,6 +5,9 @@ import { UIText } from 'bf6-portal-utils/ui/components/text';
 import { UITextButton } from 'bf6-portal-utils/ui/components/text-button';
 
 const VOTE_DURATION_SECONDS = 12;
+const DEBUG_REPORTS = true;
+
+let currentDebugStep = 0;
 
 const registeredModes = new Map<number, { name: mod.Message; initializer: () => Promise<void> | void }>();
 const playerVotes = new Map<number, number>();
@@ -41,14 +44,16 @@ export function initializeMultiModeLoader(): void {
     );
 
     unsubscribers.push(
-        Events.OnPlayerJoinGame.subscribe((player: mod.Player) => {
-            if (!voteOpen || !mod.IsPlayerValid(player)) {
-                return;
-            }
+        Events.OnPlayerJoinGame.subscribe(
+            guard((player: mod.Player) => {
+                if (!voteOpen || !mod.IsPlayerValid(player)) {
+                    return;
+                }
 
-            mod.DeployPlayer(player);
-            showVotePanel(player);
-        })
+                mod.DeployPlayer(player);
+                showVotePanel(player);
+            })
+        )
     );
 
     unsubscribers.push(
@@ -71,11 +76,21 @@ export function disposeMultiModeLoader(): void {
 }
 
 async function startVoteRound(): Promise<void> {
+    try {
+        await runVoteRound();
+    } catch (error) {
+        reportFailure(error);
+    }
+}
+
+async function runVoteRound(): Promise<void> {
     const roundToken = ++voteToken;
+    markStep(1, registeredModes.size);
 
     closeVotePanels();
     playerVotes.clear();
     activeSupportedModes = detectSupportedModes();
+    markStep(2, activeSupportedModes.length);
 
     if (activeSupportedModes.length === 0) {
         broadcast(mod.Message(mod.stringkeys.multimode.notifications.noSupportedModes));
@@ -85,14 +100,17 @@ async function startVoteRound(): Promise<void> {
 
     disableAllMapGameplayObjects();
 
+    markStep(9);
     voteOpen = true;
     mod.EnableAllPlayerDeploy(true);
     mod.DeployAllPlayers();
 
+    markStep(10);
     for (const player of validPlayers()) {
         showVotePanel(player);
     }
 
+    markStep(11);
     broadcast(mod.Message(mod.stringkeys.multimode.notifications.voteStarted, VOTE_DURATION_SECONDS));
 
     await mod.Wait(VOTE_DURATION_SECONDS);
@@ -113,8 +131,9 @@ async function startVoteRound(): Promise<void> {
     broadcast(mod.Message(mod.stringkeys.multimode.notifications.modeSelected));
     broadcast(winner.name);
 
+    markStep(12, winnerId);
     teardown();
-    void winner.initializer();
+    void runInitializer(winner.initializer);
 }
 
 function showVotePanel(player: mod.Player): void {
@@ -296,7 +315,9 @@ function detectSupportedModes(): number[] {
     const supported: number[] = [];
 
     for (const modeId of modeIds) {
-        if (hasModeMarker(modeId)) {
+        const found = hasModeMarker(modeId);
+        reportMarker(modeId, found);
+        if (found) {
             supported.push(modeId);
         }
     }
@@ -315,6 +336,7 @@ function hasModeMarker(modeId: number): boolean {
 }
 
 function disableAllMapGameplayObjects(): void {
+    markStep(3);
     mod.SetAllObjectivesUIEnabled(false);
 
     const allSectors = mod.GetAllSectors();
@@ -323,6 +345,7 @@ function disableAllMapGameplayObjects(): void {
         mod.EnableGameModeObjective(sector, false);
     }
 
+    markStep(4);
     const allHqs = mod.GetAllHQs();
     for (let i = 0; i < mod.CountOf(allHqs); i++) {
         const hq = mod.ValueInArray(allHqs, i) as mod.HQ;
@@ -330,6 +353,7 @@ function disableAllMapGameplayObjects(): void {
         mod.EnableGameModeObjective(hq, false);
     }
 
+    markStep(5);
     const allCapturePoints = mod.GetAllCapturePoints();
     for (let i = 0; i < mod.CountOf(allCapturePoints); i++) {
         const capturePoint = mod.ValueInArray(allCapturePoints, i) as mod.CapturePoint;
@@ -337,18 +361,21 @@ function disableAllMapGameplayObjects(): void {
         mod.EnableCapturePointDeploying(capturePoint, false);
     }
 
+    markStep(6);
     const allMcoms = mod.GetAllMCOMs();
     for (let i = 0; i < mod.CountOf(allMcoms); i++) {
         const mcom = mod.ValueInArray(allMcoms, i) as mod.MCOM;
         mod.EnableGameModeObjective(mcom, false);
     }
 
+    markStep(7);
     const allVehicleSpawners = mod.GetAllVehicleSpawners();
     for (let i = 0; i < mod.CountOf(allVehicleSpawners); i++) {
         const vehicleSpawner = mod.ValueInArray(allVehicleSpawners, i) as mod.VehicleSpawner;
         mod.SetVehicleSpawnerAutoSpawn(vehicleSpawner, false);
     }
 
+    markStep(8);
     const allEmplacementSpawners = mod.GetAllEmplacementSpawners();
     for (let i = 0; i < mod.CountOf(allEmplacementSpawners); i++) {
         const emplacementSpawner = mod.ValueInArray(allEmplacementSpawners, i) as mod.EmplacementSpawner;
@@ -387,5 +414,43 @@ function validPlayers(): mod.Player[] {
 function broadcast(message: mod.Message): void {
     for (const player of validPlayers()) {
         mod.DisplayHighlightedWorldLogMessage(message, player);
+    }
+}
+
+function markStep(step: number, value = 0): void {
+    currentDebugStep = step;
+
+    if (DEBUG_REPORTS) {
+        mod.SendErrorReport(mod.Message(mod.stringkeys.multimode.debug.step, step, value));
+    }
+}
+
+function reportMarker(modeId: number, found: boolean): void {
+    if (DEBUG_REPORTS) {
+        mod.SendErrorReport(mod.Message(mod.stringkeys.multimode.debug.marker, modeId, found ? 1 : 0));
+    }
+}
+
+function reportFailure(error: unknown): void {
+    console.log(error);
+    mod.SendPortalLogToAdmin();
+    mod.SendErrorReport(mod.Message(mod.stringkeys.multimode.debug.failure, currentDebugStep));
+}
+
+function guard<T extends unknown[]>(action: (...args: T) => void): (...args: T) => void {
+    return (...args: T) => {
+        try {
+            action(...args);
+        } catch (error) {
+            reportFailure(error);
+        }
+    };
+}
+
+async function runInitializer(initializer: () => Promise<void> | void): Promise<void> {
+    try {
+        await initializer();
+    } catch (error) {
+        reportFailure(error);
     }
 }

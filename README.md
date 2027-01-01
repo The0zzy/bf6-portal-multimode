@@ -39,6 +39,21 @@ This lets one map/spatial support multiple modes by placing multiple marker obje
 2. Export a single `init()` entrypoint per mode module.
 3. In `src/index.ts`, register each mode ID with its mode name as `mod.Message` and initializer.
 4. Place **AreaTrigger** marker objects with matching IDs in the spatial files for maps where that mode should be available.
+5. Keep each mode's `strings.json` in its module folder (e.g. `src/Payload/strings.json`). The bundler merges all `strings.json` files of the build, so top-level keys must be unique.
+
+## Debugging
+
+`DEBUG_REPORTS` in `src/multimode-loader.ts` sends step markers to the host with `mod.SendErrorReport`. On an exception, the loader logs it, calls `mod.SendPortalLogToAdmin()` and reports the last step:
+
+| Step | Meaning                                                     |
+| ---- | ----------------------------------------------------------- |
+| 1    | round started (value: registered modes)                     |
+| 2    | markers checked (value: supported modes)                    |
+| 3-8  | disabling objectives UI and sectors, HQs, capture points, MCOMs, vehicle spawners, emplacement spawners |
+| 9    | enabling deploy                                             |
+| 10   | vote panels                                                 |
+| 11   | vote started                                                |
+| 12   | selected mode initializer started                           |
 
 ## Current mode registration
 
