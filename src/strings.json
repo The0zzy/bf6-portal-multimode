@@ -1,34 +1,20 @@
 {
-    "template": {
-        "debug": {
-            "buttons": {
-                "spawnHelicopter": "Spawn Helicopter",
-                "spawnGolfCart": "Spawn Golf Cart"
-            }
+    "multimode": {
+        "modeNames": {
+            "payload": "Payload",
+            "frontlines": "Frontlines"
+        },
+        "vote": {
+            "title": "Vote next game mode"
         },
         "notifications": {
-            "deployed": "You are {}",
-            "deployedOnMap": "You are {} on {}"
-        },
-        "maps": {
-            "Area 22B": "Area 22B",
-            "Blackwell Fields": "Blackwell Fields",
-            "Defense Nexus": "Defense Nexus",
-            "Downtown": "Downtown",
-            "Eastwood": "Eastwood",
-            "Empire State": "Empire State",
-            "Golf Course": "Golf Course",
-            "Iberian Offensive": "Iberian Offensive",
-            "Liberation Peak": "Liberation Peak",
-            "Manhattan Bridge": "Manhattan Bridge",
-            "Marina": "Marina",
-            "Mirak Valley": "Mirak Valley",
-            "New Sobek City": "New Sobek City",
-            "Operation Firestorm": "Operation Firestorm",
-            "Portal Sandbox Marina": "Portal Sandbox Marina",
-            "Redline Storage": "Redline Storage",
-            "Saints Quarter": "Saints Quarter",
-            "Siege of Cairo": "Siege of Cairo"
+            "noSupportedModes": "No supported game mode marker was found in this spatial.",
+            "voteStarted": "Mode vote started ({}s).",
+            "voteRegistered": "Your vote has been registered.",
+            "modeSelected": "Selected mode:",
+            "modeNotRegistered": "Mode ID {} is supported on this map, but no initializer is registered.",
+            "randomSelection": "No votes received. Randomly selected mode ID {}.",
+            "tieBreakSelection": "Vote tie. Random tie-break selected mode ID {}."
         }
     }
 }
