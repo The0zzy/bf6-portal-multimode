@@ -25,6 +25,7 @@ export class PayloadCore {
         mod.SetGameModeTimeLimit(PayloadConfig.maxGameModeTime);
         mod.SetGameModeTargetScore(PayloadConfig.gameModeTargetScore);
         PayloadCore.initSectors();
+        PayloadCore.enableCheckpointElements(0);
         PayloadCore.initPayloadTrack();
         PayloadCore.initPayloadRotation();
         PayloadCore.initPayloadObjects();
@@ -48,6 +49,13 @@ export class PayloadCore {
         for (let i = 402; i < 499; i++) {
             mod.EnableHQ(mod.GetHQ(i), false);
         }
+    }
+
+    private static enableCheckpointElements(checkpointIndex: number): void {
+        mod.EnableHQ(mod.GetHQ(checkpointIndex + 300), true);
+        mod.EnableHQ(mod.GetHQ(checkpointIndex + 400), true);
+        mod.EnableGameModeObjective(mod.GetSector(checkpointIndex + 101), true);
+        mod.EnableGameModeObjective(mod.GetSector(checkpointIndex + 98), false);
     }
 
     private static initPayloadTrack(): void {
@@ -706,11 +714,7 @@ export class PayloadCore {
             );
             PayloadState.instance.checkpointStartTime = mod.GetMatchTimeElapsed();
 
-            const nextCheckpointIndex = PayloadState.instance.reachedCheckpointIndex + 1;
-            mod.EnableHQ(mod.GetHQ(nextCheckpointIndex + 300), true);
-            mod.EnableHQ(mod.GetHQ(nextCheckpointIndex + 400), true);
-            mod.EnableGameModeObjective(mod.GetSector(nextCheckpointIndex + 101), true);
-            mod.EnableGameModeObjective(mod.GetSector(nextCheckpointIndex + 98), false);
+            PayloadCore.enableCheckpointElements(PayloadState.instance.reachedCheckpointIndex + 1);
         }
     }
 
