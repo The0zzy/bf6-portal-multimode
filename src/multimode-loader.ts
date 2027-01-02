@@ -9,8 +9,6 @@ const DEBUG_REPORTS = true;
 // Reserved vote option: a draw makes the server load the next map.
 const NEXT_MAP_VOTE_ID = -1;
 
-let currentDebugStep = 0;
-
 const registeredModes = new Map<number, { name: mod.Message; initializer: () => Promise<void> | void }>();
 const playerVotes = new Map<number, number>();
 const votePanels = new Map<number, { container: UIContainer; buttons: Map<number, UITextButton> }>();
@@ -19,7 +17,6 @@ const unsubscribers: Array<() => void> = [];
 let initialized = false;
 let voteToken = 0;
 let voteOpen = false;
-let activeSupportedModes: number[] = [];
 let activeVoteOptions: number[] = [];
 
 export function registerGameMode(modeId: number, modeName: mod.Message, initializer: () => Promise<void> | void): void {
@@ -47,16 +44,18 @@ export function initializeMultiModeLoader(): void {
     );
 
     unsubscribers.push(
-        Events.OnPlayerJoinGame.subscribe(
-            guard((player: mod.Player) => {
+        Events.OnPlayerJoinGame.subscribe((player: mod.Player) => {
+            try {
                 if (!voteOpen || !mod.IsPlayerValid(player)) {
                     return;
                 }
 
                 mod.DeployPlayer(player);
                 showVotePanel(player);
-            })
-        )
+            } catch (error) {
+                reportError(error);
+            }
+        })
     );
 
     unsubscribers.push(
@@ -80,73 +79,69 @@ export function disposeMultiModeLoader(): void {
 
 async function startVoteRound(): Promise<void> {
     try {
-        await runVoteRound();
-    } catch (error) {
-        reportFailure(error);
-    }
-}
+        const roundToken = ++voteToken;
+        debugStep(1, registeredModes.size);
 
-async function runVoteRound(): Promise<void> {
-    const roundToken = ++voteToken;
-    markStep(1, registeredModes.size);
+        closeVotePanels();
+        playerVotes.clear();
 
-    closeVotePanels();
-    playerVotes.clear();
-    activeSupportedModes = detectSupportedModes();
-    markStep(2, activeSupportedModes.length);
+        const supportedModes = detectSupportedModes();
+        debugStep(2, supportedModes.length);
 
-    if (activeSupportedModes.length === 0) {
-        broadcast(mod.Message(mod.stringkeys.multimode.notifications.noSupportedModes));
+        if (supportedModes.length === 0) {
+            broadcast(mod.Message(mod.stringkeys.multimode.notifications.noSupportedModes));
+            voteOpen = false;
+            return;
+        }
+
+        disableAllMapGameplayObjects();
+        debugStep(3);
+
+        activeVoteOptions = [...supportedModes, NEXT_MAP_VOTE_ID];
+        voteOpen = true;
+        mod.EnableAllPlayerDeploy(true);
+        mod.DeployAllPlayers();
+
+        for (const player of validPlayers()) {
+            showVotePanel(player);
+        }
+        debugStep(4, activeVoteOptions.length);
+
+        broadcast(mod.Message(mod.stringkeys.multimode.notifications.voteStarted, VOTE_DURATION_SECONDS));
+        await mod.Wait(VOTE_DURATION_SECONDS);
+
+        if (roundToken !== voteToken || !voteOpen) {
+            return;
+        }
+
         voteOpen = false;
-        return;
-    }
+        const winnerId = selectWinningMode(activeVoteOptions);
+        debugStep(5, winnerId);
 
-    disableAllMapGameplayObjects();
+        if (winnerId === NEXT_MAP_VOTE_ID) {
+            broadcast(mod.Message(mod.stringkeys.multimode.notifications.nextMapSelected));
+            teardown();
+            mod.EndGameMode(mod.GetTeam(0));
+            return;
+        }
 
-    activeVoteOptions = [...activeSupportedModes, NEXT_MAP_VOTE_ID];
-    markStep(9);
-    voteOpen = true;
-    mod.EnableAllPlayerDeploy(true);
-    mod.DeployAllPlayers();
+        const winner = registeredModes.get(winnerId);
+        if (!winner) {
+            broadcast(mod.Message(mod.stringkeys.multimode.notifications.modeNotRegistered, winnerId));
+            return;
+        }
 
-    markStep(10);
-    for (const player of validPlayers()) {
-        showVotePanel(player);
-    }
+        broadcast(mod.Message(mod.stringkeys.multimode.notifications.modeSelected));
+        broadcast(winner.name);
 
-    markStep(11);
-    broadcast(mod.Message(mod.stringkeys.multimode.notifications.voteStarted, VOTE_DURATION_SECONDS));
-
-    await mod.Wait(VOTE_DURATION_SECONDS);
-
-    if (roundToken !== voteToken || !voteOpen) {
-        return;
-    }
-
-    voteOpen = false;
-    const winnerId = selectWinningMode(activeVoteOptions);
-
-    if (winnerId === NEXT_MAP_VOTE_ID) {
-        broadcast(mod.Message(mod.stringkeys.multimode.notifications.nextMapSelected));
-        markStep(13);
         teardown();
-        mod.EndGameMode(mod.GetTeam(0));
-        return;
+        // Not awaited: the selected mode owns the game from here on.
+        void Promise.resolve()
+            .then(() => winner.initializer())
+            .catch(reportError);
+    } catch (error) {
+        reportError(error);
     }
-
-    const winner = registeredModes.get(winnerId);
-
-    if (!winner) {
-        broadcast(mod.Message(mod.stringkeys.multimode.notifications.modeNotRegistered, winnerId));
-        return;
-    }
-
-    broadcast(mod.Message(mod.stringkeys.multimode.notifications.modeSelected));
-    broadcast(winner.name);
-
-    markStep(12, winnerId);
-    teardown();
-    void runInitializer(winner.initializer);
 }
 
 function showVotePanel(player: mod.Player): void {
@@ -333,31 +328,10 @@ function optionLabel(optionId: number): mod.Message | undefined {
 
 function detectSupportedModes(): number[] {
     const modeIds = Array.from(registeredModes.keys()).sort((a: number, b: number) => a - b);
-    const supported: number[] = [];
-
-    for (const modeId of modeIds) {
-        const found = hasModeMarker(modeId);
-        reportMarker(modeId, found);
-        if (found) {
-            supported.push(modeId);
-        }
-    }
-
-    return supported;
-}
-
-function hasModeMarker(modeId: number): boolean {
-    const areaTrigger = mod.GetAreaTrigger(modeId);
-    if (mod.IsValid(areaTrigger)) {
-        return true;
-    }
-
-    // Backward compatibility: legacy setups used SpawnPoint/SpatialObject markers.
-    return mod.IsValid(mod.GetSpatialObject(modeId));
+    return modeIds.filter((modeId: number) => mod.IsValid(mod.GetSpatialObject(modeId)));
 }
 
 function disableAllMapGameplayObjects(): void {
-    markStep(3);
     mod.SetAllObjectivesUIEnabled(false);
 
     const allSectors = mod.GetAllSectors();
@@ -366,7 +340,6 @@ function disableAllMapGameplayObjects(): void {
         mod.EnableGameModeObjective(sector, false);
     }
 
-    markStep(4);
     const allHqs = mod.GetAllHQs();
     for (let i = 0; i < mod.CountOf(allHqs); i++) {
         const hq = mod.ValueInArray(allHqs, i) as mod.HQ;
@@ -374,7 +347,6 @@ function disableAllMapGameplayObjects(): void {
         mod.EnableGameModeObjective(hq, false);
     }
 
-    markStep(5);
     const allCapturePoints = mod.GetAllCapturePoints();
     for (let i = 0; i < mod.CountOf(allCapturePoints); i++) {
         const capturePoint = mod.ValueInArray(allCapturePoints, i) as mod.CapturePoint;
@@ -382,21 +354,18 @@ function disableAllMapGameplayObjects(): void {
         mod.EnableCapturePointDeploying(capturePoint, false);
     }
 
-    markStep(6);
     const allMcoms = mod.GetAllMCOMs();
     for (let i = 0; i < mod.CountOf(allMcoms); i++) {
         const mcom = mod.ValueInArray(allMcoms, i) as mod.MCOM;
         mod.EnableGameModeObjective(mcom, false);
     }
 
-    markStep(7);
     const allVehicleSpawners = mod.GetAllVehicleSpawners();
     for (let i = 0; i < mod.CountOf(allVehicleSpawners); i++) {
         const vehicleSpawner = mod.ValueInArray(allVehicleSpawners, i) as mod.VehicleSpawner;
         mod.SetVehicleSpawnerAutoSpawn(vehicleSpawner, false);
     }
 
-    markStep(8);
     const allEmplacementSpawners = mod.GetAllEmplacementSpawners();
     for (let i = 0; i < mod.CountOf(allEmplacementSpawners); i++) {
         const emplacementSpawner = mod.ValueInArray(allEmplacementSpawners, i) as mod.EmplacementSpawner;
@@ -409,7 +378,6 @@ function teardown(): void {
     voteToken++;
     closeVotePanels();
     playerVotes.clear();
-    activeSupportedModes = [];
     activeVoteOptions = [];
 
     while (unsubscribers.length > 0) {
@@ -439,40 +407,17 @@ function broadcast(message: mod.Message): void {
     }
 }
 
-function markStep(step: number, value = 0): void {
-    currentDebugStep = step;
-
-    if (DEBUG_REPORTS) {
-        mod.SendErrorReport(mod.Message(mod.stringkeys.multimode.debug.step, step, value));
+function debugStep(step: number, value = 0): void {
+    if (!DEBUG_REPORTS) {
+        return;
     }
+
+    console.log(`Multimode step ${step}: ${value}`);
+    mod.SendErrorReport(mod.Message(mod.stringkeys.multimode.debug.step, step, value));
 }
 
-function reportMarker(modeId: number, found: boolean): void {
-    if (DEBUG_REPORTS) {
-        mod.SendErrorReport(mod.Message(mod.stringkeys.multimode.debug.marker, modeId, found ? 1 : 0));
-    }
-}
-
-function reportFailure(error: unknown): void {
+function reportError(error: unknown): void {
     console.log(error);
+    mod.SendErrorReport(mod.Message(mod.stringkeys.multimode.debug.failure));
     mod.SendPortalLogToAdmin();
-    mod.SendErrorReport(mod.Message(mod.stringkeys.multimode.debug.failure, currentDebugStep));
-}
-
-function guard<T extends unknown[]>(action: (...args: T) => void): (...args: T) => void {
-    return (...args: T) => {
-        try {
-            action(...args);
-        } catch (error) {
-            reportFailure(error);
-        }
-    };
-}
-
-async function runInitializer(initializer: () => Promise<void> | void): Promise<void> {
-    try {
-        await initializer();
-    } catch (error) {
-        reportFailure(error);
-    }
 }

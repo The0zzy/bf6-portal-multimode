@@ -40,23 +40,20 @@ The vote always contains a **Next map** option. Choosing it ends the round as a 
 1. Keep each game mode in its own module (e.g. `src/Payload/Payload.ts`, `src/Frontlines/Frontlines.ts`).
 2. Export a single `init()` entrypoint per mode module.
 3. In `src/index.ts`, register each mode ID with its mode name as `mod.Message` and initializer.
-4. Place **AreaTrigger** marker objects with matching IDs in the spatial files for maps where that mode should be available.
+4. Place **SpatialObject** marker objects with matching IDs in the spatial files for maps where that mode should be available.
 5. Keep each mode's `strings.json` in its module folder (e.g. `src/Payload/strings.json`). The bundler merges all `strings.json` files of the build, so top-level keys must be unique.
 
 ## Debugging
 
-`DEBUG_REPORTS` in `src/multimode-loader.ts` sends step markers to the host with `mod.SendErrorReport`. On an exception, the loader logs it, calls `mod.SendPortalLogToAdmin()` and reports the last step:
+`DEBUG_REPORTS` in `src/multimode-loader.ts` enables step reports. Each step is written to the console and sent with `mod.SendErrorReport`. An exception is written to the console, reported in-game, and the console log is sent to the host with `mod.SendPortalLogToAdmin()`, so the host log contains the step trail before the failure.
 
-| Step | Meaning                                                     |
-| ---- | ----------------------------------------------------------- |
-| 1    | round started (value: registered modes)                     |
-| 2    | markers checked (value: supported modes)                    |
-| 3-8  | disabling objectives UI and sectors, HQs, capture points, MCOMs, vehicle spawners, emplacement spawners |
-| 9    | enabling deploy                                             |
-| 10   | vote panels                                                 |
-| 11   | vote started                                                |
-| 12   | selected mode initializer started                           |
-| 13   | next map selected (draw)                                    |
+| Step | Value                      | Meaning                             |
+| ---- | -------------------------- | ----------------------------------- |
+| 1    | registered modes           | round started                       |
+| 2    | supported modes            | markers detected (0 = loader stops) |
+| 3    | -                          | map gameplay objects disabled       |
+| 4    | vote options               | vote started                        |
+| 5    | winning ID (-1 = next map) | vote resolved                       |
 
 ## Current mode registration
 
@@ -78,7 +75,7 @@ Included setup:
 - `10001` = Payload
 - `10002` = Frontlines
 - `spatials/siege_of_cairo-abbasid.json` contains:
-  - AreaTrigger marker objects `GAME_MODES/Payload/ModeMarker` and `GAME_MODES/Frontlines/ModeMarker`
+  - the `GAME_MODES/Payload/ModeMarker` and `GAME_MODES/Frontlines/ModeMarker` objects, which must be SpatialObjects with IDs `10001` and `10002`. They are still AreaTrigger in the file and are not detected until replaced
   - full Abbasid elements from both modes under `GAME_MODES/Payload/...` and `GAME_MODES/Frontlines/...`
 
 The loader then auto-selects between modes that are both:

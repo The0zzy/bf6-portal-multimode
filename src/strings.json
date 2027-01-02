@@ -20,8 +20,7 @@
         },
         "debug": {
             "step": "Multimode step {}: {}",
-            "marker": "Mode ID {} marker found: {}",
-            "failure": "Multimode failed at step {}"
+            "failure": "Multimode failed. See the host log."
         }
     }
 }
