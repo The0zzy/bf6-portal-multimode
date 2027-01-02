@@ -11,12 +11,13 @@ const NEXT_MAP_VOTE_ID = -1;
 
 const registeredModes = new Map<number, { name: mod.Message; initializer: () => Promise<void> | void }>();
 const playerVotes = new Map<number, number>();
-const votePanels = new Map<number, { container: UIContainer; buttons: Map<number, UITextButton> }>();
+const votePanels = new Map<number, { container: UIContainer; title: UIText; buttons: Map<number, UITextButton> }>();
 const unsubscribers: Array<() => void> = [];
 
 let initialized = false;
 let voteToken = 0;
 let voteOpen = false;
+let voteSecondsRemaining = 0;
 let activeVoteOptions: number[] = [];
 
 export function registerGameMode(modeId: number, modeName: mod.Message, initializer: () => Promise<void> | void): void {
@@ -98,6 +99,7 @@ async function startVoteRound(): Promise<void> {
         debugStep(3);
 
         activeVoteOptions = [...supportedModes, NEXT_MAP_VOTE_ID];
+        voteSecondsRemaining = VOTE_DURATION_SECONDS;
         voteOpen = true;
         mod.EnableAllPlayerDeploy(true);
         mod.DeployAllPlayers();
@@ -108,10 +110,16 @@ async function startVoteRound(): Promise<void> {
         debugStep(4, activeVoteOptions.length);
 
         broadcast(mod.Message(mod.stringkeys.multimode.notifications.voteStarted, VOTE_DURATION_SECONDS));
-        await mod.Wait(VOTE_DURATION_SECONDS);
 
-        if (roundToken !== voteToken || !voteOpen) {
-            return;
+        while (voteSecondsRemaining > 0) {
+            await mod.Wait(1);
+
+            if (roundToken !== voteToken || !voteOpen) {
+                return;
+            }
+
+            voteSecondsRemaining--;
+            updateVoteTitles();
         }
 
         voteOpen = false;
@@ -174,7 +182,7 @@ function showVotePanel(player: mod.Player): void {
         bgAlpha: 0.9,
     });
 
-    new UIText({
+    const title = new UIText({
         parent: container,
         anchor: UI.Anchor.TopCenter,
         position: {
@@ -188,7 +196,7 @@ function showVotePanel(player: mod.Player): void {
         textAnchor: UI.Anchor.TopCenter,
         textSize: 24,
         textColor: UI.COLORS.WHITE,
-        label: mod.Message(mod.stringkeys.multimode.vote.title),
+        label: mod.Message(mod.stringkeys.multimode.vote.title, voteSecondsRemaining),
     });
 
     const buttons = new Map<number, UITextButton>();
@@ -224,7 +232,7 @@ function showVotePanel(player: mod.Player): void {
         buttons.set(modeId, button);
     });
 
-    votePanels.set(playerId, { container, buttons });
+    votePanels.set(playerId, { container, title, buttons });
     refreshVoteHighlight(playerId);
 }
 
@@ -261,6 +269,13 @@ function refreshVoteHighlight(playerId: number): void {
 
         button.baseColor = UI.COLORS.BLACK;
         button.bgColor = UI.COLORS.GREY_25;
+    });
+}
+
+function updateVoteTitles(): void {
+    const label = mod.Message(mod.stringkeys.multimode.vote.title, voteSecondsRemaining);
+    votePanels.forEach((panel: { title: UIText }) => {
+        panel.title.label = label;
     });
 }
 

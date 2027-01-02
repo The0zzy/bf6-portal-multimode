@@ -5,7 +5,7 @@
             "frontlines": "Frontlines"
         },
         "vote": {
-            "title": "Vote next game mode",
+            "title": "Vote next game mode ({}s left)",
             "nextMap": "Next map"
         },
         "notifications": {
