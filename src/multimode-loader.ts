@@ -327,8 +327,15 @@ function optionLabel(optionId: number): mod.Message | undefined {
 }
 
 function detectSupportedModes(): number[] {
-    const modeIds = Array.from(registeredModes.keys()).sort((a: number, b: number) => a - b);
-    return modeIds.filter((modeId: number) => mod.IsValid(mod.GetSpatialObject(modeId)));
+    const markerIds = new Set<number>();
+    const areaTriggers = mod.GetAllAreaTriggers();
+    for (let i = 0; i < mod.CountOf(areaTriggers); i++) {
+        markerIds.add(mod.GetObjId(mod.ValueInArray(areaTriggers, i) as mod.AreaTrigger));
+    }
+
+    return Array.from(registeredModes.keys())
+        .filter((modeId: number) => markerIds.has(modeId))
+        .sort((a: number, b: number) => a - b);
 }
 
 function disableAllMapGameplayObjects(): void {

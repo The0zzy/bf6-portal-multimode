@@ -28,7 +28,7 @@ Exported from `src/index.ts`:
 ## How mode detection works
 
 - The loader only considers IDs that were registered via `registerGameMode`.
-- For each registered ID, it checks `mod.GetSpatialObject(modeId)`.
+- The loader collects the IDs of all AreaTriggers in the map with `mod.GetAllAreaTriggers()`.
 - If the object is valid, that mode is offered in voting.
 
 This lets one map/spatial support multiple modes by placing multiple marker objects with those IDs.
@@ -40,7 +40,7 @@ The vote always contains a **Next map** option. Choosing it ends the round as a 
 1. Keep each game mode in its own module (e.g. `src/Payload/Payload.ts`, `src/Frontlines/Frontlines.ts`).
 2. Export a single `init()` entrypoint per mode module.
 3. In `src/index.ts`, register each mode ID with its mode name as `mod.Message` and initializer.
-4. Place **SpatialObject** marker objects with matching IDs in the spatial files for maps where that mode should be available.
+4. Place **AreaTrigger** marker objects with matching IDs in the spatial files for maps where that mode should be available.
 5. Keep each mode's `strings.json` in its module folder (e.g. `src/Payload/strings.json`). The bundler merges all `strings.json` files of the build, so top-level keys must be unique.
 
 ## Debugging
@@ -75,7 +75,7 @@ Included setup:
 - `10001` = Payload
 - `10002` = Frontlines
 - `spatials/siege_of_cairo-abbasid.json` contains:
-  - the `GAME_MODES/Payload/ModeMarker` and `GAME_MODES/Frontlines/ModeMarker` objects, which must be SpatialObjects with IDs `10001` and `10002`. They are still AreaTrigger in the file and are not detected until replaced
+  - the `GAME_MODES/Payload/ModeMarker` and `GAME_MODES/Frontlines/ModeMarker` AreaTrigger objects with IDs `10001` and `10002`
   - full Abbasid elements from both modes under `GAME_MODES/Payload/...` and `GAME_MODES/Frontlines/...`
 
 The loader then auto-selects between modes that are both:
