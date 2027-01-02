@@ -6,6 +6,8 @@ import { UITextButton } from 'bf6-portal-utils/ui/components/text-button';
 
 const VOTE_DURATION_SECONDS = 12;
 const DEBUG_REPORTS = true;
+// Reserved vote option: a draw makes the server load the next map.
+const NEXT_MAP_VOTE_ID = -1;
 
 let currentDebugStep = 0;
 
@@ -18,6 +20,7 @@ let initialized = false;
 let voteToken = 0;
 let voteOpen = false;
 let activeSupportedModes: number[] = [];
+let activeVoteOptions: number[] = [];
 
 export function registerGameMode(modeId: number, modeName: mod.Message, initializer: () => Promise<void> | void): void {
     registeredModes.set(modeId, {
@@ -100,6 +103,7 @@ async function runVoteRound(): Promise<void> {
 
     disableAllMapGameplayObjects();
 
+    activeVoteOptions = [...activeSupportedModes, NEXT_MAP_VOTE_ID];
     markStep(9);
     voteOpen = true;
     mod.EnableAllPlayerDeploy(true);
@@ -120,7 +124,16 @@ async function runVoteRound(): Promise<void> {
     }
 
     voteOpen = false;
-    const winnerId = selectWinningMode(activeSupportedModes);
+    const winnerId = selectWinningMode(activeVoteOptions);
+
+    if (winnerId === NEXT_MAP_VOTE_ID) {
+        broadcast(mod.Message(mod.stringkeys.multimode.notifications.nextMapSelected));
+        markStep(13);
+        teardown();
+        mod.EndGameMode(mod.GetTeam(0));
+        return;
+    }
+
     const winner = registeredModes.get(winnerId);
 
     if (!winner) {
@@ -155,7 +168,7 @@ function showVotePanel(player: mod.Player): void {
         anchor: UI.Anchor.Center,
         size: {
             width: panelWidth,
-            height: 118 + activeSupportedModes.length * (buttonHeight + buttonSpacing),
+            height: 118 + activeVoteOptions.length * (buttonHeight + buttonSpacing),
         },
         position: {
             x: 0,
@@ -185,9 +198,9 @@ function showVotePanel(player: mod.Player): void {
 
     const buttons = new Map<number, UITextButton>();
 
-    activeSupportedModes.forEach((modeId: number, index: number) => {
-        const registeredMode = registeredModes.get(modeId);
-        if (!registeredMode) {
+    activeVoteOptions.forEach((modeId: number, index: number) => {
+        const label = optionLabel(modeId);
+        if (!label) {
             return;
         }
 
@@ -206,7 +219,7 @@ function showVotePanel(player: mod.Player): void {
             baseColor: UI.COLORS.BLACK,
             pressedColor: UI.COLORS.BF_BLUE_DARK,
             textColor: UI.COLORS.WHITE,
-            label: registeredMode.name,
+            label,
             textSize: 24,
             onClickUp: (clickedPlayer: mod.Player) => {
                 onVote(clickedPlayer, modeId);
@@ -230,9 +243,9 @@ function onVote(player: mod.Player, modeId: number): void {
     refreshVoteHighlight(playerId);
 
     mod.DisplayHighlightedWorldLogMessage(mod.Message(mod.stringkeys.multimode.notifications.voteRegistered), player);
-    const registeredMode = registeredModes.get(modeId);
-    if (registeredMode) {
-        mod.DisplayHighlightedWorldLogMessage(registeredMode.name, player);
+    const label = optionLabel(modeId);
+    if (label) {
+        mod.DisplayHighlightedWorldLogMessage(label, player);
     }
 }
 
@@ -292,7 +305,7 @@ function selectWinningMode(modes: number[]): number {
     });
 
     if (highest === 0) {
-        const randomMode = randomModeId(modes);
+        const randomMode = randomModeId(modes.filter((modeId: number) => modeId !== NEXT_MAP_VOTE_ID));
         broadcast(mod.Message(mod.stringkeys.multimode.notifications.randomSelection, randomMode));
         return randomMode;
     }
@@ -308,6 +321,14 @@ function selectWinningMode(modes: number[]): number {
 
 function randomModeId(modes: number[]): number {
     return modes[Math.floor(Math.random() * modes.length)];
+}
+
+function optionLabel(optionId: number): mod.Message | undefined {
+    if (optionId === NEXT_MAP_VOTE_ID) {
+        return mod.Message(mod.stringkeys.multimode.vote.nextMap);
+    }
+
+    return registeredModes.get(optionId)?.name;
 }
 
 function detectSupportedModes(): number[] {
@@ -389,6 +410,7 @@ function teardown(): void {
     closeVotePanels();
     playerVotes.clear();
     activeSupportedModes = [];
+    activeVoteOptions = [];
 
     while (unsubscribers.length > 0) {
         unsubscribers.pop()?.();

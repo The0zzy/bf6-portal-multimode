@@ -33,6 +33,8 @@ Exported from `src/index.ts`:
 
 This lets one map/spatial support multiple modes by placing multiple marker objects with those IDs.
 
+The vote always contains a **Next map** option. Choosing it ends the round as a draw (`mod.EndGameMode(mod.GetTeam(0))`), so the server loads the next map. It is never used as the random fallback.
+
 ## Usage for game mode developers
 
 1. Keep each game mode in its own module (e.g. `src/Payload/Payload.ts`, `src/Frontlines/Frontlines.ts`).
@@ -54,6 +56,7 @@ This lets one map/spatial support multiple modes by placing multiple marker obje
 | 10   | vote panels                                                 |
 | 11   | vote started                                                |
 | 12   | selected mode initializer started                           |
+| 13   | next map selected (draw)                                    |
 
 ## Current mode registration
 
