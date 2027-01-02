@@ -8,10 +8,18 @@ const VOTE_DURATION_SECONDS = 12;
 const DEBUG_REPORTS = true;
 // Reserved vote option: a draw makes the server load the next map.
 const NEXT_MAP_VOTE_ID = -1;
+// Team HQs placed inside the play area; players deploy here during the vote.
+const VOTE_HQS = [
+    { objId: 10010, team: 1 },
+    { objId: 10011, team: 2 },
+];
 
 const registeredModes = new Map<number, { name: mod.Message; initializer: () => Promise<void> | void }>();
 const playerVotes = new Map<number, number>();
-const votePanels = new Map<number, { container: UIContainer; title: UIText; buttons: Map<number, UITextButton> }>();
+const votePanels = new Map<
+    number,
+    { container: UIContainer; title: UIText; buttons: Map<number, UITextButton>; counts: Map<number, UIText> }
+>();
 const unsubscribers: Array<() => void> = [];
 
 let initialized = false;
@@ -62,6 +70,7 @@ export function initializeMultiModeLoader(): void {
     unsubscribers.push(
         Events.OnPlayerLeaveGame.subscribe((playerId: number) => {
             playerVotes.delete(playerId);
+            updateVoteCounts();
 
             const panel = votePanels.get(playerId);
             if (!panel) {
@@ -96,6 +105,7 @@ async function startVoteRound(): Promise<void> {
         }
 
         disableAllMapGameplayObjects();
+        setVoteHqsEnabled(true);
         debugStep(3);
 
         activeVoteOptions = [...supportedModes, NEXT_MAP_VOTE_ID];
@@ -136,12 +146,14 @@ async function startVoteRound(): Promise<void> {
         const winner = registeredModes.get(winnerId);
         if (!winner) {
             broadcast(mod.Message(mod.stringkeys.multimode.notifications.modeNotRegistered, winnerId));
+            teardown();
             return;
         }
 
         broadcast(mod.Message(mod.stringkeys.multimode.notifications.modeSelected));
         broadcast(winner.name);
 
+        mod.UndeployAllPlayers();
         teardown();
         // Not awaited: the selected mode owns the game from here on.
         void Promise.resolve()
@@ -200,6 +212,8 @@ function showVotePanel(player: mod.Player): void {
     });
 
     const buttons = new Map<number, UITextButton>();
+    const counts = new Map<number, UIText>();
+    const voteCounts = countVotes(activeVoteOptions);
 
     activeVoteOptions.forEach((modeId: number, index: number) => {
         const label = optionLabel(modeId);
@@ -230,9 +244,29 @@ function showVotePanel(player: mod.Player): void {
         });
 
         buttons.set(modeId, button);
+
+        counts.set(
+            modeId,
+            new UIText({
+                parent: container,
+                anchor: UI.Anchor.TopRight,
+                position: {
+                    x: -12,
+                    y: 58 + index * (buttonHeight + buttonSpacing) + 10,
+                },
+                size: {
+                    width: 120,
+                    height: 22,
+                },
+                textAnchor: UI.Anchor.CenterRight,
+                textSize: 20,
+                textColor: UI.COLORS.WHITE,
+                label: mod.Message(mod.stringkeys.multimode.vote.count, voteCounts.get(modeId) ?? 0),
+            })
+        );
     });
 
-    votePanels.set(playerId, { container, title, buttons });
+    votePanels.set(playerId, { container, title, buttons, counts });
     refreshVoteHighlight(playerId);
 }
 
@@ -244,6 +278,7 @@ function onVote(player: mod.Player, modeId: number): void {
     const playerId = mod.GetObjId(player);
     playerVotes.set(playerId, modeId);
     refreshVoteHighlight(playerId);
+    updateVoteCounts();
 
     mod.DisplayHighlightedWorldLogMessage(mod.Message(mod.stringkeys.multimode.notifications.voteRegistered), player);
     const label = optionLabel(modeId);
@@ -279,6 +314,30 @@ function updateVoteTitles(): void {
     });
 }
 
+function countVotes(options: number[]): Map<number, number> {
+    const counts = new Map<number, number>();
+    options.forEach((optionId: number) => counts.set(optionId, 0));
+    playerVotes.forEach((optionId: number) => counts.set(optionId, (counts.get(optionId) ?? 0) + 1));
+    return counts;
+}
+
+function updateVoteCounts(): void {
+    const voteCounts = countVotes(activeVoteOptions);
+    votePanels.forEach((panel: { counts: Map<number, UIText> }) => {
+        panel.counts.forEach((text: UIText, optionId: number) => {
+            text.label = mod.Message(mod.stringkeys.multimode.vote.count, voteCounts.get(optionId) ?? 0);
+        });
+    });
+}
+
+function setVoteHqsEnabled(enable: boolean): void {
+    for (const voteHq of VOTE_HQS) {
+        const hq = mod.GetHQ(voteHq.objId);
+        mod.SetHQTeam(hq, mod.GetTeam(voteHq.team));
+        mod.EnableHQ(hq, enable);
+    }
+}
+
 function closeVotePanels(): void {
     votePanels.forEach((panel: { container: UIContainer }) => {
         panel.container.delete();
@@ -288,15 +347,7 @@ function closeVotePanels(): void {
 }
 
 function selectWinningMode(modes: number[]): number {
-    const counts = new Map<number, number>();
-
-    modes.forEach((modeId: number) => {
-        counts.set(modeId, 0);
-    });
-
-    playerVotes.forEach((modeId: number) => {
-        counts.set(modeId, (counts.get(modeId) ?? 0) + 1);
-    });
+    const counts = countVotes(modes);
 
     let highest = 0;
     const leaders: number[] = [];
@@ -398,6 +449,7 @@ function disableAllMapGameplayObjects(): void {
 function teardown(): void {
     voteOpen = false;
     voteToken++;
+    setVoteHqsEnabled(false);
     closeVotePanels();
     playerVotes.clear();
     activeVoteOptions = [];

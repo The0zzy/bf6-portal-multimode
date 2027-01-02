@@ -35,6 +35,10 @@ This lets one map/spatial support multiple modes by placing multiple marker obje
 
 The vote always contains a **Next map** option. Choosing it ends the round as a draw (`mod.EndGameMode(mod.GetTeam(0))`), so the server loads the next map. It is never used as the random fallback.
 
+Each option shows its live vote count. Before the selected mode starts, all players are undeployed.
+
+The vote deploys players to two team HQs that the map must contain inside the play area: `HQ_PlayerSpawner` with ObjId `10010` for team 1 and ObjId `10011` for team 2. The loader enables them for the vote and disables them again before the mode starts.
+
 ## Usage for game mode developers
 
 1. Keep each game mode in its own module (e.g. `src/Payload/Payload.ts`, `src/Frontlines/Frontlines.ts`).
